@@ -1,9 +1,11 @@
-# Bug Bounty Field Guide (MacBook Air)
+# Bug Bounty Field Guide
 
-**Who this is for:** Jason, on his MacBook Air, starting Intigriti with Roy.
-**Source:** Roy's draft, 1 December 2026, corrected for this laptop and for Intigriti.
-**Checked:** Kali image hashes and the Kali UTM install page on 2 December 2026.
+**Who this is for:** Jason, starting Intigriti with Roy. **Primary lab:** Windows 11 PC, Kali in VirtualBox. **Optional:** MacBook Air with UTM when traveling.
+**Companion:** [bug-bounty-crash-course.md](bug-bounty-crash-course.md) (90-day path, assistant rules, GitHub visibility). Public milestones only: [bug-bounty-milestones.md](bug-bounty-milestones.md).
+**Source:** Roy's draft, 1 December 2026, corrected for Intigriti and for your machines.
+**Checked:** Kali VirtualBox image hash and UTM install page, December 2026.
 **What this is not:** a Boundry product requirement, a client procedure, or a replacement for Security+ study.
+**GitHub note:** Personal study doc. Prefer not merging full curriculum to public `main`; see crash course GitHub section.
 
 A **bug bounty** is a published offer: a company names the systems you may test, sets the rules, and pays for a clear report of a real security flaw. A **program** is that offer on a platform such as Intigriti. **In scope** means the sites, apps, and APIs the program lists as allowed. **Out of scope** means everything else, including other subdomains of the same company. Testing out of scope is unauthorized access.
 
@@ -54,17 +56,84 @@ Work in this order.
 5. Hunt that class only. Log every request you try, including the ones that fail. Write the report the day you confirm impact (Part 5).
 6. Repeat with the next class: IDOR, then XSS, then broken authentication, then SQL injection, then LLM prompt injection.
 
-The [CyberFlow video](https://www.youtube.com/watch?v=1F0mEkfxlaM) (How To Learn Bug Bounty Hunting, a Full Guide, 2026) is a beginner overview of that loop. It names IDOR, XSS, broken authentication, and Burp Suite Community, and it talks about HackerOne and Bugcrowd. It does not install Kali and it does not open an Intigriti account. The ending is a course ad. Use the overview. Skip the pitch. His "skip certifications" line does not apply to your Security+ plan.
+CyberFlow beginner overviews: [The Best Way to Learn Bug Bounty Hunting](https://youtu.be/1ve-YrLOE7E) (book, PortSwigger, OWASP mindset) and [Full Guide 2026](https://www.youtube.com/watch?v=1F0mEkfxlaM) (IDOR, XSS, broken auth, Burp). Neither installs Kali. Skip paid course ads. His "skip certifications" line does not apply to your Security+ plan. The full 90-day schedule lives in [bug-bounty-crash-course.md](bug-bounty-crash-course.md).
 
 ## Part 1: Setup
 
-A working setup is a Kali virtual machine, a browser routed through Burp Suite, a few recon tools installed and idle, an Intigriti account, and a notes folder per program. Budget about two hours for the machine, then let the identity check run in the background.
+A working setup is a Kali virtual machine, traffic through Burp Suite, a few recon tools installed and idle, an Intigriti account, and a notes folder per program. Budget about two hours for the machine, then let the identity check run in the background.
 
-A **virtual machine** (VM) is a computer that runs as software inside your Mac. Kali stays inside it. Your Mac's files, and any Boundry client data, stay outside it.
+A **virtual machine** (VM) is a computer that runs as software on your host. Kali stays inside it. Boundry client data and `app.db` stay outside it. Do not mount a shared folder from the Boundry MSSP project into the VM.
+
+### Part 1A: Windows 11 and VirtualBox (primary lab)
+
+This path matches the machine you built in December 2026: prebuilt Kali VirtualBox image, **SVM Mode** enabled in Gigabyte firmware, Burp **Open browser**.
+
+#### 1. Prerequisites
+
+- VirtualBox from [virtualbox.org](https://www.virtualbox.org/wiki/Downloads) (Windows hosts installer).
+- 7-Zip from [7-zip.org](https://www.7-zip.org/) (64-bit Windows x64).
+- About 70 GB free on the drive that holds `C:\VMs`.
+- **Virtualization:** In Task Manager, Performance, CPU, **Virtualization** must read **Enabled**. If it reads Disabled, enable **SVM Mode** in UEFI (Gigabyte B450M DS3H: **M.I.T.** → Advanced Frequency Settings → Advanced CPU Core Settings → **SVM Mode** → Enabled, F10 save).
+
+#### 2. Download and verify the Kali VirtualBox image
+
+In PowerShell:
+
+```powershell
+New-Item -ItemType Directory -Force C:\VMs | Out-Null
+cd C:\VMs
+curl.exe -L -O --retry 10 --retry-all-errors --retry-delay 5 "https://cdimage.kali.org/current/kali-linux-2026.3-virtualbox-amd64.7z"
+(Get-FileHash .\kali-linux-2026.3-virtualbox-amd64.7z -Algorithm SHA256).Hash
+```
+
+The hash must match (checked December 2026):
+
+`84863C4FA46B2F1B29B152348583C6FB20F68F91971617C0D684E0EB163AAB6D`
+
+#### 3. Extract and register the VM
+
+Extract in place (folder must stay under `C:\VMs`):
+
+```powershell
+& "C:\Program Files\7-Zip\7z.exe" x "C:\VMs\kali-linux-2026.3-virtualbox-amd64.7z" -oC:\VMs\kali-linux-2026.3-virtualbox-amd64
+```
+
+In VirtualBox: **Open** (not Import Appliance). Select the `.vbox` file inside the extracted folder.
+
+While powered off: **Settings** → System → Motherboard: **8192 MB** RAM. System → Processor: **2** CPUs (raise to 4 later if settings allow). Display: **128 MB** video, 3D acceleration **off**. Network: Adapter 1 **NAT**. No shared folders.
+
+#### 4. First login and snapshots
+
+Default login on the prebuilt image: `kali` / `kali`. Change it immediately:
+
+```bash
+passwd
+sudo apt update && sudo apt full-upgrade -y
+```
+
+Reboot. VirtualBox **Machine** → **Take Snapshot** → name **`clean-install`**.
+
+#### 5. Burp on Windows lab (use Open browser)
+
+FoxyProxy in Kali Firefox failed on this setup. Use Burp's bundled browser instead.
+
+1. Start **Burp Suite Community** (temporary project).
+2. **Proxy** → **Intercept** → **Intercept is off**.
+3. **Proxy** → **Intercept** → **Open browser**.
+4. Visit `https://example.com`. Confirm the row appears under **Proxy** → **HTTP history**.
+5. VirtualBox **Machine** → **Take Snapshot** → name **`burp-ready`**.
+
+Learn **Repeater**, **Target** scope, and **Match and Replace** for Intigriti headers before live hunting. Optional Firefox proxy steps remain in section 8 below if you fix FoxyProxy later.
+
+Official reference: [Kali import pre-made VirtualBox VM](https://www.kali.org/docs/virtualization/import-premade-virtualbox/).
+
+### Part 1B: MacBook Air and UTM (optional travel laptop)
+
+Use this when you are away from the Windows PC. The Apple-chip download does **not** work on the AMD Windows box.
 
 You need about 70 GB free. The installer file is about 3.8 GB, and the virtual disk should be 64 GB. Plug the laptop in. A MacBook Air has no fan, and a VM warms it up.
 
-### 1. See which chip you have
+#### 1. See which chip you have
 
 Apple menu, About This Mac.
 
@@ -155,16 +224,20 @@ sudo apt update && sudo apt full-upgrade -y
 
 Reboot. In UTM, take a snapshot named `clean-install`. If a later tool install goes wrong, roll back to this snapshot.
 
-### 8. Burp Suite and Firefox
+### 8. Burp Suite and browser
 
 **Burp Suite Community** is the local proxy that ships with Kali. A **proxy** here is a program on your own machine that sits between the browser and the website so you can read each request. Burp's proxy listens on `127.0.0.1:8080`, which means "this virtual machine only, port 8080."
 
+**On the Windows VirtualBox lab:** prefer **Proxy** → **Open browser** (see Part 1A). It already sends traffic through Burp.
+
+**On Mac or if you use Firefox:** install the FoxyProxy add-on. Add a profile for `127.0.0.1`, port `8080`. Turn that profile on only while you are testing. With the proxy on, browse to `http://burp`. Download the CA certificate. A **CA certificate** here is the local signing key Burp uses so Firefox will let Burp read HTTPS. Import it in Firefox under Settings, Certificates, Authorities.
+
+**All setups:**
+
 1. Start Burp Suite Community from the Kali menu and accept the project defaults.
-2. In Firefox, install the FoxyProxy add-on. Add a profile for `127.0.0.1`, port `8080`. Turn that profile on only while you are testing.
-3. With the proxy on, browse to `http://burp`. Download the CA certificate. A **CA certificate** here is the local signing key Burp uses so Firefox will let Burp read HTTPS. Import it in Firefox under Settings, Certificates, Authorities.
-4. In Burp, open Target, then Scope. Add only the host names printed as in scope on the program page. Filter the HTTP history so you see in-scope items.
-5. Learn these tabs before you hunt: **Proxy** (see and hold a request), **Repeater** (edit one request and send it again), **Intruder** (try many values in one parameter; the free edition is slow on purpose), **Decoder**, **Comparer**. Target Scope is the filter from step 4.
-6. When a program requires a header or User-Agent, copy the exact line from that program's page into Burp: Proxy, Options, Match and Replace, Add, type Request header, then enable the rule. Intigriti's own steps are in [Understanding testing requirements](https://kb.intigriti.com/en/articles/5412984-understanding-testing-requirements). Turn the rule on only while you are on that program. A missing header is how researchers get suspended, because the company cannot tell research traffic from an attack.
+2. In Burp, open Target, then Scope. Add only the host names printed as in scope on the program page. Filter the HTTP history so you see in-scope items.
+3. Learn these tabs before you hunt: **Proxy** (see and hold a request), **Repeater** (edit one request and send it again), **Intruder** (try many values in one parameter; the free edition is slow on purpose), **Decoder**, **Comparer**. Target Scope is the filter from step 2.
+4. When a program requires a header or User-Agent, copy the exact line from that program's page into Burp: Proxy, Options, Match and Replace, Add, type Request header, then enable the rule. Intigriti's own steps are in [Understanding testing requirements](https://kb.intigriti.com/en/articles/5412984-understanding-testing-requirements). Turn the rule on only while you are on that program. A missing header is how researchers get suspended, because the company cannot tell research traffic from an attack.
 
 OWASP ZAP is the free open-source proxy if you want a second option. It uses the same idea on port 8080. Learn Burp first so you and Roy are looking at the same screens.
 
@@ -191,7 +264,7 @@ Use a separate Firefox profile for hunting so bounty cookies stay out of your no
 
 ### 11. Intigriti account
 
-Do this on the Mac, in a normal browser, while the VM update runs. Official steps: [Creating an Intigriti account](https://kb.intigriti.com/en/articles/5378975-creating-an-intigriti-account).
+Do this on the Windows host in a normal browser (Brave, Firefox, or Edge), not inside the bounty VM. Official steps: [Creating an Intigriti account](https://kb.intigriti.com/en/articles/5378975-creating-an-intigriti-account).
 
 1. Sign up at [intigriti.com](https://www.intigriti.com/). The username cannot be changed later. It will show on reports and in headers. Pick one you are willing to see in public.
 2. Read the [researcher terms](https://kb.intigriti.com/en/articles/5466165-researcher-terms-conditions) before you tick the box. You need to be 18, or 16 with a parent or guardian's permission. You also confirm that an employer or another contract does not forbid this work.
@@ -429,7 +502,9 @@ Roy also cites HackerOne's 2025 report for scale: $81 million paid to researcher
 | [Exploit-DB Google Hacking Database](https://www.exploit-db.com/google-hacking-database) | A catalog of search operators. Use one only against a host the program lists |
 | [disclose.io](https://disclose.io/) | Safe-harbor language and a program directory |
 | [Intigriti researcher help](https://kb.intigriti.com/en/collections/2956890-researchers) | Account, alias, headers, and testing requirements |
-| [CyberFlow, How To Learn Bug Bounty Hunting (2026)](https://www.youtube.com/watch?v=1F0mEkfxlaM) | Beginner overview. Setup and Intigriti are this document, not that video |
+| [CyberFlow, Best Way to Learn](https://youtu.be/1ve-YrLOE7E) | Learning stack and mindset |
+| [CyberFlow, How To Learn Bug Bounty Hunting (2026)](https://www.youtube.com/watch?v=1F0mEkfxlaM) | IDOR, XSS, auth overview |
+| [bug-bounty-crash-course.md](bug-bounty-crash-course.md) | 90-day plan and assistant rules |
 
 **Platforms, later.** You are starting on Intigriti. Other public platforms Roy listed, for when you are ready to add one: HackerOne, Bugcrowd, YesWeHack, Immunefi (Web3), Google Bug Hunters, Apple Security Bounty, Microsoft MSRC. Each has its own scope rules and its own alias or header. Read those before you reuse anything from this Intigriti setup.
 
@@ -437,13 +512,17 @@ Roy also cites HackerOne's 2025 report for scale: $81 million paid to researcher
 
 ## First week, in order
 
+**If the Windows VirtualBox lab is already running**, use the [crash course Week 1 kickoff](bug-bounty-crash-course.md#week-1-kickoff-do-this-next) checklist instead.
+
+**New MacBook Air lab only:**
+
 1. Read About This Mac. Confirm chip, memory, and about 70 GB free.
 2. Install UTM. Download the matching Kali 2026.3 installer. Check the SHA-256.
 3. Create the VM (Virtualize, NAT, RAM from the table, 64 GB disk). Add the Serial device. Install. Remove Serial, clear the ISO, set `virtio-gpu-pci`.
 4. Update Kali. Take the `clean-install` snapshot.
-5. Open Burp and Firefox. FoxyProxy, CA certificate, a hunting profile.
-6. Create your Intigriti account. Turn on two-factor authentication. Start the identity check the same day.
-7. Finish the first PortSwigger access-control lab.
-8. Open one small in-scope program, copy scope and limits into `scope.md`, and stop there until the lab feels routine.
+5. Burp **Open browser** or Firefox with FoxyProxy and CA certificate.
+6. Intigriti on the host browser: 2FA and identity check.
+7. First PortSwigger **Access control** Apprentice lab.
+8. Do not hunt a live program until Phase A exit tests in the crash course are done.
 
-Roy does the same list on his own machine and his own Intigriti account. Compare lab notes. Do not share logins.
+Roy uses his own machine and Intigriti account. Compare lab notes. Do not share logins.

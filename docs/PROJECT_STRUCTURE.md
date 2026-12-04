@@ -2,7 +2,7 @@
 
 **Purpose:** Keep agents oriented without dumping the whole repo into chat.  
 **Update when:** major modules or top-level folders change.  
-**Last updated:** 2026-12-02
+**Last updated:** 2026-12-03
 
 ```
 MSSP/
@@ -32,7 +32,9 @@ MSSP/
 │   ├── GITHUB_INDUSTRY_AUDIT.md      # GitHub vs industry standards (rubric + roadmap)
 │   ├── PORTFOLIO_VERIFICATION_GUIDE.md
 │   ├── GITHUB_AUDIT_QUARTERLY_CHECKLIST.md
-│   ├── bug-bounty-field-guide.md  # Personal MacBook Air + Intigriti study guide
+│   ├── bug-bounty-field-guide.md   # Personal Intigriti setup (Win VirtualBox + optional Mac UTM)
+│   ├── bug-bounty-crash-course.md  # 90-day path; keep off public main unless Jason chooses
+│   ├── bug-bounty-milestones.md    # Recruiter-safe public milestones when earned
 │   └── …
 ├── .cursor/rules/         # tutor-professor-voice, boundry-skills, boundry-context-work
 ├── agent_skills/          # Boundry ops skills (weekly report, onboarding, triage)
